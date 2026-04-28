@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>mpc_guided_gmt_teleop</name>
+  <version>0.0.1</version>
+  <description>ROS 2 deploy node for Unitree G1 teleoperation using an MPC-guided GMT (General Motion Tracking) policy.</description>
+  <maintainer email="fabio.amadio@gmail.com">Fabio Amadio</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>unitree_hg</exec_depend>
+  <exec_depend>humanoid_mpc_msgs</exec_depend>
+  <exec_depend>huro</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

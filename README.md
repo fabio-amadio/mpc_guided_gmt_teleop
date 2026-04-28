@@ -1,2 +1,101 @@
-# mpc_guided_gmt_teleop
+# MPC-guided GMT Teleoperation for Unitree G1
+
 ROS 2 deploy node for Unitree G1 teleoperation using an MPC-guided GMT (General Motion Tracking) policy.
+
+We utilize [YAHMP](https://github.com/hucebot/yahmp/) as GMT policy and [HURo](https://github.com/hucebot/huro/) for deployment.
+
+The `mpc_guided_gmt_teleop`
+
+- reads `/lowstate`
+- reads `/g1/mpc_motion_reference`
+- runs the packaged ONNX policy
+- publishes `/lowcmd`
+
+Default policy: [`policies/g1_yahmp_mpc.onnx`](./policies/g1_yahmp_mpc.onnx)
+
+## Reference Input
+
+The node subscribes to `humanoid_mpc_msgs/msg/MpcMotionReference`.
+
+`motion_cmd` is treated as the canonical reference input:
+
+```text
+# JointRefAnchorRpMotionCommand
+# [joint_pos, joint_vel, base_linear_velocity_x_body, base_linear_velocity_y_body,
+#  base_yaw_rate_body, base_height_world, base_roll, base_pitch]
+float32[] motion_cmd
+```
+
+The other fields in `MpcMotionReference` are only used as a fallback when `motion_cmd` is empty.
+
+## Startup
+
+- No commands are sent before the first `/lowstate`.
+- At startup, the node blends from the measured joint state to `STARTUP_JOINT_POS`.
+- During that blend, external references are masked out.
+- After startup, if no reference has been received yet, the node keeps using the internal startup reference.
+- Press `x` to disable motors.
+
+## Docker
+
+From the workspace root:
+
+```bash
+cd /home/famadio/Workspace/RL/DEPLOY/mpc_guided_gmt_teleop/docker
+./build.sh
+./run.sh
+```
+
+This starts `mpc_guided_gmt_teleop_container`, mounts `huro`, `humanoid_mpc_msgs`, and `mpc_guided_gmt_teleop`, builds the workspace, and opens a shell in `/huro_ws`.
+
+## Sim Quickstart
+
+Terminal 1, inside the container:
+
+```bash
+source /huro_ws/setup_uri.sh lo
+ros2 launch huro g1_sim.launch.py
+```
+
+Terminal 2, inside the same container:
+
+```bash
+source /huro_ws/setup_uri.sh lo
+ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_teleop.launch.py
+```
+
+## Robot Quickstart
+
+Use the HURo Ethernet setup:
+
+```text
+IP address: 192.168.123.222
+Netmask: 24
+Gateway: 192.168.123.1
+```
+
+Find your Ethernet interface:
+
+```bash
+ip a
+```
+
+Terminal 1, inside the container:
+
+```bash
+source /huro_ws/setup_uri.sh ETH_INTERFACE
+ros2 launch huro g1_rviz.launch.py
+```
+
+Terminal 2, inside the same container:
+
+```bash
+source /huro_ws/setup_uri.sh ETH_INTERFACE
+ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_teleop.launch.py
+```
+
+## Direct Run
+
+```bash
+ros2 run mpc_guided_gmt_teleop mpc_guided_gmt_teleop
+```
