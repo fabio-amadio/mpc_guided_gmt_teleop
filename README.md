@@ -4,18 +4,28 @@ ROS 2 deploy node for Unitree G1 teleoperation using an MPC-guided GMT (General 
 
 We utilize [YAHMP](https://github.com/hucebot/yahmp/) as GMT policy and [HURo](https://github.com/hucebot/huro/) for deployment.
 
-The `mpc_guided_gmt_teleop`
+The current-reference deploy node `mpc_guided_gmt_teleop`
 
 - reads `/lowstate`
 - reads `/g1/mpc_motion_reference`
 - runs the packaged ONNX policy
 - publishes `/lowcmd`
 
-Default policy: [`policies/g1_yahmp_mpc.onnx`](./policies/g1_yahmp_mpc.onnx)
+The future-reference deploy node `mpc_guided_gmt_future_teleop`
+
+- reads `/lowstate`
+- reads `/g1/mpc_future_motion_reference`
+- runs the packaged YAHMP-Future ONNX policy
+- publishes `/lowcmd`
+
+Default policies:
+
+- current: [`policies/g1_yahmp_mpc.onnx`](./policies/g1_yahmp_mpc.onnx)
+- future: [`policies/g1_yahmp_future_mpc.onnx`](./policies/g1_yahmp_future_mpc.onnx)
 
 ## Reference Input
 
-The node subscribes to `humanoid_mpc_msgs/msg/MpcMotionReference`.
+The `mpc_guided_gmt_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcMotionReference`.
 
 `motion_cmd` is treated as the canonical reference input:
 
@@ -27,6 +37,22 @@ float32[] motion_cmd
 ```
 
 The other fields in `MpcMotionReference` are only used as a fallback when `motion_cmd` is empty.
+
+The `mpc_guided_gmt_future_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcFutureMotionReference`.
+
+```text
+# FutureJointRefAnchorRpMotionCommand
+# step-major compact command blocks:
+# [step0, step1, ...], each step encoded as
+# [joint_pos, joint_vel, base_linear_velocity_x_body, base_linear_velocity_y_body,
+#  base_yaw_rate_body, base_height_world, base_roll, base_pitch]
+int32[] steps
+float32 dt
+float32[] motion_cmd
+```
+
+For the future node, `motion_cmd` is required and the incoming `steps` layout must match
+the ONNX metadata exported with the policy.
 
 ## Startup
 
@@ -64,6 +90,13 @@ source /huro_ws/setup_uri.sh lo
 ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_teleop.launch.py
 ```
 
+Future-reference variant:
+
+```bash
+source /huro_ws/setup_uri.sh lo
+ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_future_teleop.launch.py
+```
+
 ## Robot Quickstart
 
 Use the HURo Ethernet setup:
@@ -94,8 +127,21 @@ source /huro_ws/setup_uri.sh ETH_INTERFACE
 ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_teleop.launch.py
 ```
 
+Future-reference variant:
+
+```bash
+source /huro_ws/setup_uri.sh ETH_INTERFACE
+ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_future_teleop.launch.py
+```
+
 ## Direct Run
 
 ```bash
 ros2 run mpc_guided_gmt_teleop mpc_guided_gmt_teleop
+```
+
+or
+
+```bash
+ros2 run mpc_guided_gmt_teleop mpc_guided_gmt_future_teleop
 ```

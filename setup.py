@@ -17,7 +17,7 @@ setup(
         (f"share/{package_name}", ["package.xml"]),
         (f"share/{package_name}/launch", glob("launch/*.launch.py")),
         (f"share/{package_name}/config", glob("config/*")),
-        (f"share/{package_name}/policies", ["policies/g1_yahmp_mpc.onnx"]),
+        (f"share/{package_name}/policies", glob("policies/*.onnx")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -30,6 +30,8 @@ setup(
         "console_scripts": [
             "mpc_guided_gmt_teleop = "
             "mpc_guided_gmt_teleop.mpc_guided_gmt_teleop:main",
+            "mpc_guided_gmt_future_teleop = "
+            "mpc_guided_gmt_teleop.mpc_guided_gmt_future_teleop:main",
         ],
     },
 )
