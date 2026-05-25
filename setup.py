@@ -32,6 +32,8 @@ setup(
             "mpc_guided_gmt_teleop.mpc_guided_gmt_teleop:main",
             "mpc_guided_gmt_future_teleop = "
             "mpc_guided_gmt_teleop.mpc_guided_gmt_future_teleop:main",
+            "mpc_guided_gmt_joint_pos_teleop = "
+            "mpc_guided_gmt_teleop.mpc_guided_gmt_joint_pos_teleop:main",
         ],
     },
 )

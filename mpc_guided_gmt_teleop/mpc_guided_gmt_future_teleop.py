@@ -13,7 +13,7 @@ import numpy as np
 import onnxruntime as ort
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from humanoid_mpc_msgs.msg import MpcFutureMotionReference
+from humanoid_mpc_msgs.msg import MpcFutureMotionJointState
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
@@ -23,7 +23,10 @@ from huro_py.crc_hg import Crc
 
 G1_NUM_MOTOR = 29
 WORLD_GRAVITY = np.array([0.0, 0.0, -1.0], dtype=np.float64)
-SUPPORTED_MOTION_COMMAND_CLASS = "FutureJointRefAnchorRpMotionCommand"
+SUPPORTED_MOTION_COMMAND_CLASSES = (
+    "FutureJointRefAnchorRpMotionCommand",
+    "FutureJointStateAnchorRpMotionCommand",
+)
 REFERENCE_TOPIC = "/g1/mpc_future_motion_reference"
 STARTUP_ROOT_HEIGHT = 0.790
 STARTUP_BLEND_DURATION_S = 5.0
@@ -308,10 +311,11 @@ class PolicySpec:
             raise ValueError(
                 "This deploy app only supports the default motion command representation."
             )
-        if self.motion_command_class != SUPPORTED_MOTION_COMMAND_CLASS:
+        if self.motion_command_class not in SUPPORTED_MOTION_COMMAND_CLASSES:
             raise NotImplementedError(
-                f"This deploy app supports only `{SUPPORTED_MOTION_COMMAND_CLASS}`, "
-                f"got `{self.motion_command_class}`."
+                "This deploy app supports only future joint-state anchor roll/pitch "
+                f"motion commands {SUPPORTED_MOTION_COMMAND_CLASSES}, got "
+                f"`{self.motion_command_class}`."
             )
         expected_command_dim = self.motion_command_num_steps * (2 * num_joints + 6)
         if self.motion_command_dim != expected_command_dim:
@@ -401,7 +405,7 @@ class MpcGuidedGmtFutureTeleop(Node):
             LowState, "/lowstate", self.low_state_handler, 10
         )
         self.reference_sub = self.create_subscription(
-            MpcFutureMotionReference,
+            MpcFutureMotionJointState,
             REFERENCE_TOPIC,
             self.reference_handler,
             REFERENCE_QOS,
@@ -457,17 +461,14 @@ class MpcGuidedGmtFutureTeleop(Node):
         low_cmd.crc = Crc(low_cmd)
         self.lowcmd_pub.publish(low_cmd)
 
-    def reference_handler(self, msg: MpcFutureMotionReference) -> None:
+    def reference_handler(self, msg: MpcFutureMotionJointState) -> None:
         try:
             self.latest_reference = self._motion_command_from_msg(msg)
             self._reference_missing_logged = False
         except Exception as exc:
             self.get_logger().error(f"Rejected motion reference message: {exc}")
 
-    def _motion_command_from_msg(self, msg: MpcFutureMotionReference) -> np.ndarray:
-        if len(msg.motion_cmd) == 0:
-            raise ValueError("`motion_cmd` is required for future motion references.")
-
+    def _motion_command_from_msg(self, msg: MpcFutureMotionJointState) -> np.ndarray:
         motion_cmd = np.asarray(msg.motion_cmd, dtype=np.float32)
         if motion_cmd.shape != (self.spec.motion_command_dim,):
             raise ValueError(

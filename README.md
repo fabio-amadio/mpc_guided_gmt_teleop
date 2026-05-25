@@ -18,30 +18,36 @@ The future-reference deploy node `mpc_guided_gmt_future_teleop`
 - runs the packaged YAHMP-Future ONNX policy
 - publishes `/lowcmd`
 
+The joint-pos deploy node `mpc_guided_gmt_joint_pos_teleop`
+
+- reads `/lowstate`
+- reads `/g1/mpc_motion_reference`
+- runs the packaged joint-pos YAHMP ONNX policy
+- publishes `/lowcmd`
+
 Default policies:
 
 - current: [`policies/g1_yahmp_mpc.onnx`](./policies/g1_yahmp_mpc.onnx)
 - future: [`policies/g1_yahmp_future_mpc.onnx`](./policies/g1_yahmp_future_mpc.onnx)
+- joint-pos: [`policies/g1_yahmp_mpc_only_pos.onnx`](./policies/g1_yahmp_mpc_only_pos.onnx)
 
 ## Reference Input
 
-The `mpc_guided_gmt_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcMotionReference`.
+The `mpc_guided_gmt_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcMotionJointState`.
 
 `motion_cmd` is treated as the canonical reference input:
 
 ```text
-# JointRefAnchorRpMotionCommand
+# JointStateAnchorRpMotionCommand
 # [joint_pos, joint_vel, base_linear_velocity_x_body, base_linear_velocity_y_body,
 #  base_yaw_rate_body, base_height_world, base_roll, base_pitch]
 float32[] motion_cmd
 ```
 
-The other fields in `MpcMotionReference` are only used as a fallback when `motion_cmd` is empty.
-
-The `mpc_guided_gmt_future_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcFutureMotionReference`.
+The `mpc_guided_gmt_future_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcFutureMotionJointState`.
 
 ```text
-# FutureJointRefAnchorRpMotionCommand
+# FutureJointStateAnchorRpMotionCommand
 # step-major compact command blocks:
 # [step0, step1, ...], each step encoded as
 # [joint_pos, joint_vel, base_linear_velocity_x_body, base_linear_velocity_y_body,
@@ -53,6 +59,15 @@ float32[] motion_cmd
 
 For the future node, `motion_cmd` is required and the incoming `steps` layout must match
 the ONNX metadata exported with the policy.
+
+The `mpc_guided_gmt_joint_pos_teleop` node subscribes to `humanoid_mpc_msgs/msg/MpcMotionJointPos`.
+
+```text
+# JointPosAnchorRpMotionCommand
+# [joint_pos, base_linear_velocity_x_body, base_linear_velocity_y_body,
+#  base_yaw_rate_body, base_height_world, base_roll, base_pitch]
+float32[] motion_cmd
+```
 
 ## Startup
 
@@ -97,6 +112,13 @@ source /huro_ws/setup_uri.sh lo
 ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_future_teleop.launch.py
 ```
 
+Joint-pos variant:
+
+```bash
+source /huro_ws/setup_uri.sh lo
+ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_joint_pos_teleop.launch.py
+```
+
 ## Robot Quickstart
 
 Use the HURo Ethernet setup:
@@ -134,6 +156,13 @@ source /huro_ws/setup_uri.sh ETH_INTERFACE
 ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_future_teleop.launch.py
 ```
 
+Joint-pos variant:
+
+```bash
+source /huro_ws/setup_uri.sh ETH_INTERFACE
+ros2 launch mpc_guided_gmt_teleop mpc_guided_gmt_joint_pos_teleop.launch.py
+```
+
 ## Direct Run
 
 ```bash
@@ -144,4 +173,10 @@ or
 
 ```bash
 ros2 run mpc_guided_gmt_teleop mpc_guided_gmt_future_teleop
+```
+
+or
+
+```bash
+ros2 run mpc_guided_gmt_teleop mpc_guided_gmt_joint_pos_teleop
 ```

@@ -13,7 +13,7 @@ import numpy as np
 import onnxruntime as ort
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from humanoid_mpc_msgs.msg import MpcMotionReference
+from humanoid_mpc_msgs.msg import MpcMotionJointState
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
@@ -23,7 +23,10 @@ from huro_py.crc_hg import Crc
 
 G1_NUM_MOTOR = 29
 WORLD_GRAVITY = np.array([0.0, 0.0, -1.0], dtype=np.float64)
-SUPPORTED_MOTION_COMMAND_CLASS = "JointRefAnchorRpMotionCommand"
+SUPPORTED_MOTION_COMMAND_CLASSES = (
+    "JointRefAnchorRpMotionCommand",
+    "JointStateAnchorRpMotionCommand",
+)
 REFERENCE_TOPIC = "/g1/mpc_motion_reference"
 STARTUP_ROOT_HEIGHT = 0.790
 STARTUP_BLEND_DURATION_S = 5.0
@@ -280,10 +283,11 @@ class PolicySpec:
             raise ValueError(
                 "This deploy app only supports the default motion command representation."
             )
-        if self.motion_command_class != SUPPORTED_MOTION_COMMAND_CLASS:
+        if self.motion_command_class not in SUPPORTED_MOTION_COMMAND_CLASSES:
             raise NotImplementedError(
-                f"This deploy app supports only `{SUPPORTED_MOTION_COMMAND_CLASS}`, "
-                f"got `{self.motion_command_class}`."
+                "This deploy app supports only joint-state anchor roll/pitch motion "
+                f"commands {SUPPORTED_MOTION_COMMAND_CLASSES}, got "
+                f"`{self.motion_command_class}`."
             )
         expected_command_dim = 2 * num_joints + 6
         if self.motion_command_dim != expected_command_dim:
@@ -370,7 +374,7 @@ class MpcGuidedGmtTeleop(Node):
             LowState, "/lowstate", self.low_state_handler, 10
         )
         self.reference_sub = self.create_subscription(
-            MpcMotionReference,
+            MpcMotionJointState,
             REFERENCE_TOPIC,
             self.reference_handler,
             REFERENCE_QOS,
@@ -426,91 +430,21 @@ class MpcGuidedGmtTeleop(Node):
         low_cmd.crc = Crc(low_cmd)
         self.lowcmd_pub.publish(low_cmd)
 
-    def reference_handler(self, msg: MpcMotionReference) -> None:
+    def reference_handler(self, msg: MpcMotionJointState) -> None:
         try:
             self.latest_reference = self._motion_command_from_msg(msg)
             self._reference_missing_logged = False
         except Exception as exc:
             self.get_logger().error(f"Rejected motion reference message: {exc}")
 
-    def _motion_command_from_msg(self, msg: MpcMotionReference) -> np.ndarray:
-        if len(msg.motion_cmd) != 0:
-            motion_cmd = np.asarray(msg.motion_cmd, dtype=np.float32)
-            if motion_cmd.shape != (self.spec.motion_command_dim,):
-                raise ValueError(
-                    f"`motion_cmd` has shape {motion_cmd.shape}, expected "
-                    f"({self.spec.motion_command_dim},)."
-                )
-            return motion_cmd
-
-        joint_pos = self._ordered_joint_vector(
-            msg.joint_names,
-            msg.joint_pos,
-            name="joint_pos",
-        )
-        joint_vel = self._ordered_joint_vector(
-            msg.joint_names,
-            msg.joint_vel,
-            name="joint_vel",
-        )
-        return self._motion_command_from_reference_components(
-            joint_pos=joint_pos,
-            joint_vel=joint_vel,
-            root_quat_wxyz=_quat_normalize(
-                np.array(
-                    [
-                        msg.root_pose_w.orientation.w,
-                        msg.root_pose_w.orientation.x,
-                        msg.root_pose_w.orientation.y,
-                        msg.root_pose_w.orientation.z,
-                    ],
-                    dtype=np.float64,
-                )
-            ),
-            root_lin_vel_w=np.array(
-                [
-                    msg.root_twist_w.linear.x,
-                    msg.root_twist_w.linear.y,
-                    msg.root_twist_w.linear.z,
-                ],
-                dtype=np.float64,
-            ),
-            root_ang_vel_w=np.array(
-                [
-                    msg.root_twist_w.angular.x,
-                    msg.root_twist_w.angular.y,
-                    msg.root_twist_w.angular.z,
-                ],
-                dtype=np.float64,
-            ),
-            root_height_w=float(msg.root_pose_w.position.z),
-        )
-
-    def _ordered_joint_vector(
-        self,
-        joint_names: list[str],
-        values: list[float],
-        *,
-        name: str,
-    ) -> np.ndarray:
-        raw = np.asarray(values, dtype=np.float64)
-        if raw.shape != (len(self.spec.joint_names),):
+    def _motion_command_from_msg(self, msg: MpcMotionJointState) -> np.ndarray:
+        motion_cmd = np.asarray(msg.motion_cmd, dtype=np.float32)
+        if motion_cmd.shape != (self.spec.motion_command_dim,):
             raise ValueError(
-                f"`{name}` has shape {raw.shape}, expected "
-                f"({len(self.spec.joint_names)},)."
+                f"`motion_cmd` has shape {motion_cmd.shape}, expected "
+                f"({self.spec.motion_command_dim},)."
             )
-        if not joint_names:
-            return raw
-        if len(joint_names) != len(self.spec.joint_names):
-            raise ValueError(
-                f"`joint_names` length {len(joint_names)} does not match policy joint "
-                f"count {len(self.spec.joint_names)}."
-            )
-        name_to_index = {joint_name: idx for idx, joint_name in enumerate(joint_names)}
-        missing = [joint_name for joint_name in self.spec.joint_names if joint_name not in name_to_index]
-        if missing:
-            raise ValueError(f"Missing joints in message: {missing}.")
-        return np.asarray([raw[name_to_index[joint_name]] for joint_name in self.spec.joint_names])
+        return motion_cmd
 
     def _active_reference(self) -> np.ndarray:
         if self._startup_blend_alpha() < 1.0:
